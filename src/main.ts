@@ -8,7 +8,7 @@ import config from "./config.ts";
 /// supabase service
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  Deno.env.get("SUPABASE_KEY")!,
 );
 
 const SUBS_TABLE_NAME = "subs";
@@ -147,10 +147,25 @@ export async function handler(req: Request): Promise<Response> {
     }
   }
 
-  // Serve the service worker with the correct JavaScript MIME type
-  if (pathname === "/service-worker.js") {
-    const sw = await Deno.readFile("./service-worker.js");
-    console.log("sw", sw);
+  // Serve the web files with the correct MIME type
+  if (pathname === "/index.js") {
+    const script = await Deno.readFile("./src/index.js");
+    return new Response(script, {
+      headers: { "content-type": "application/javascript; charset=utf-8" },
+    });
+  }
+
+  if (pathname === "/style.css") {
+    const stylesheet = await Deno.readFile("./src/style.css");
+    return new Response(stylesheet, {
+      headers: {
+        "content-type": "text/css",
+      },
+    });
+  }
+
+  if (pathname === "/sw.js") {
+    const sw = await Deno.readFile("./src/sw.js");
     return new Response(sw, {
       headers: { "content-type": "application/javascript; charset=utf-8" },
     });
@@ -186,8 +201,7 @@ export async function handler(req: Request): Promise<Response> {
     }
   }
 
-  const html = await Deno.readFile("./a.html");
-  console.log("vapid", Deno.env.get("VAPID_KEYS"));
+  const html = await Deno.readFile("./src/index.html");
   return new Response(html, {
     headers: { "content-type": "text/html; charset=utf-8" },
   });

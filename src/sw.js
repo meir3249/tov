@@ -17,7 +17,7 @@ self.addEventListener("push", function (event) {
     self.registration.showNotification("נקודה טובה", {
       body: text,
       dir: "rtl",
-      lang: "he"
+      lang: "he",
       // icon: "/icons/icon-192.png", // todo: add icon - PNG only!
       // badge: "/icons/badge-72.png"  // todo: add monochromatic badge for android
     }),

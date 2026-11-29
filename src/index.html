@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>נקודה טובה</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+
+  <body>
+    <div class="screen">
+      <!-- hero -->
+      <header class="hero">
+        <span class="orb" aria-hidden="true"></span>
+        <h1>נקודה טובה</h1>
+        <p class="subtitle">מחשבה קטנה אחת ביום</p>
+      </header>
+
+      <!-- loader -->
+      <div id="loader" class="card loader">
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+        <span>טוען נתוני משתמש...</span>
+      </div>
+
+      <!-- form -->
+      <form id="form" style="display:none;">
+        <div class="card">
+          <fieldset>
+            <legend>האם ברצונך לקבל התראה יומית?</legend>
+
+            <div class="switch-row">
+              <input id="enabled" type="checkbox" name="enabled" />
+              <label
+                for="enabled">שלח לי התראות <span class="toggle" aria-hidden="true"></span></label>
+            </div>
+
+            <button disabled id="form-submit-btn" type="submit"
+              class="save-btn">שמור</button>
+          </fieldset>
+        </div>
+      </form>
+
+      <!-- info accordions -->
+      <details>
+        <summary>מעט על האפליקציה</summary>
+        <div class="details-body">
+          <p>פעם ביום, מגיעה מחשבה קטנה אחת. משהו שכבר ידעת, ואולי קצת שכחת.</p>
+          <p>להתקשר למישהו שאוהבים, לעצור לנשימה, ללכת לים, או פשוט לשים לב לרגע.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>פרטיות</summary>
+        <div class="details-body">
+          <p>ההתראות מגיעות ללא צורך בחשבון, מימלא אנו לא שומרים שום מידע אישי על המשתמש, מלבד דברים הנצרכים טכנית, שהם:
+        </p>
+          <p>מזהה אנונימי, כתובת ההתראות של המכשיר</p>
+          <p>כיבוי ההתראות מוחק את כתובת ההתראות.</p>
+        </div>
+      </details>
+    </div>
+  </body>
+
+  <script type="module" src="./index.js"></script>
+</html>

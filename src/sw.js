@@ -18,8 +18,8 @@ self.addEventListener("push", function (event) {
       body: text,
       dir: "rtl",
       lang: "he",
-      // icon: "/icons/icon-192.png", // todo: add icon - PNG only!
-      // badge: "/icons/badge-72.png"  // todo: add monochromatic badge for android
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
     }),
   );
 });

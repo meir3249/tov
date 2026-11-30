@@ -7,15 +7,8 @@ export type PushSubscriptionData = {
   };
 };
 
-export type Sub = {
+export type Subscription = {
   id: string;
   push_subscription: PushSubscriptionData | null | string; //stored as string in supabase
   enabled: boolean;
-  message_index: number;
-};
-
-export type Message = {
-  id: number;
-  content: string;
-  tags: string[];
 };

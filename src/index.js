@@ -16,8 +16,8 @@ function urlBase64ToUint8Array(base64String) {
 ///
 
 /// FETCHING
-async function getSubData(uuid) {
-  const url = `/getSubs/?uuid=${uuid}`;
+async function getNotificationStatus(uuid) {
+  const url = `/subscription/status?uuid=${uuid}`;
   try {
     const response = await fetch(url);
     if (!response.ok) {
@@ -25,7 +25,7 @@ async function getSubData(uuid) {
     }
 
     const result = await response.json();
-    return result;
+    return result; // { enabled: boolean }
   } catch (error) {
     console.error(error.message);
     return null;
@@ -34,7 +34,7 @@ async function getSubData(uuid) {
 
 async function postSubData(payload) {
   try {
-    const response = await fetch("/saveSub", {
+    const response = await fetch("/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -118,7 +118,7 @@ function subscribeUserToPush() {
   return navigator.serviceWorker
     .register("/sw.js")
     .then(async function (registration) {
-      const response = await fetch("/vapidPublicKey");
+      const response = await fetch("/pk");
       const { publicKey } = await response.json();
 
       const subscribeOptions = {
@@ -137,15 +137,18 @@ function subscribeUserToPush() {
 
 /// run
 const uuid = getOrCreateUserUUID();
-const subData = await getSubData(uuid);
+const notificationStatus = await getNotificationStatus(uuid);
+
+// The value saved in DB is the baseline — the save button only enables
+// when the toggle differs from it, preventing pointless no-op writes.
+let savedEnabled = notificationStatus ? Boolean(notificationStatus.enabled) : false;
 
 // update checkbox state by db recent data
 const checkboxElem = document.getElementById("enabled");
-if (checkboxElem && subData) {
-  checkboxElem.checked = Boolean(subData.enabled);
+if (checkboxElem) {
+  checkboxElem.checked = savedEnabled;
 }
 
-// short-circuit
 if (!isClientPushable()) {
   alert("הדפדפן הנוכחי אינו תומך בהתראות, יש להיכנס דרך דפדפן אחר.");
   throw new Error("This browser isn't supporting WebPush.");
@@ -153,11 +156,11 @@ if (!isClientPushable()) {
 
 await registerServiceWorker();
 
-askPermission();
+await askPermission();
 
 const pushSubscription = await subscribeUserToPush();
 
-// displaying form and enabling "save" button
+// displaying form and enabling "save" button only when toggle has changed
 const loader = document.getElementById("loader");
 const form = document.getElementById("form");
 const formSubmitBtn = document.getElementById("form-submit-btn");
@@ -165,30 +168,39 @@ if (form && loader) {
   loader.style.display = "none";
   form.style.display = "block";
 }
-if (formSubmitBtn) {
-  formSubmitBtn.disabled = false;
+
+// enable save only when the checkbox value differs from what is in the DB
+function updateSaveButton() {
+  if (formSubmitBtn && checkboxElem) {
+    formSubmitBtn.disabled = checkboxElem.checked === savedEnabled;
+  }
+}
+
+if (checkboxElem) {
+  checkboxElem.addEventListener("change", updateSaveButton);
 }
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
   const formData = new FormData(form);
-
   const enabled = formData.get("enabled") === "on";
 
   const payload = {
     id: uuid,
     push_subscription: enabled ? pushSubscription : null,
     enabled,
-    message_index: subData
-      ? subData.message_index + 1
-      : Math.floor(Math.random() * 10),
   };
 
   const postSubRes = await postSubData(payload);
 
-  // update the user on success
+  if (postSubRes?.ok) {
+    // sync baseline so the button disables again after a successful save
+    savedEnabled = enabled;
+    updateSaveButton();
+  }
+
   alert(
-    postSubRes.ok ? "השמירה בוצעה בהצלחה" : "אירעה שגיאה, אנא נסו מאוחר יותר",
+    postSubRes?.ok ? "השמירה בוצעה בהצלחה" : "אירעה שגיאה, אנא נסו מאוחר יותר",
   );
 });

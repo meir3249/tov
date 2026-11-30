@@ -1,5 +1,5 @@
 import { createClient } from "@std/supabase";
-import { Sub } from "./types.t.ts";
+import { Subscription } from "./types.t.ts";
 
 import * as webpush from "@std/webpush";
 import messages from "./messeges.ts";
@@ -11,13 +11,13 @@ const supabase = createClient(
   Deno.env.get("SUPABASE_KEY")!,
 );
 
-const SUBS_TABLE_NAME = "subs";
+const SUBSCRIPTION_TABLE_NAME = "subscriptions";
 
-async function getEnabledSubs(): Promise<Sub[]> {
+async function getEnabledSubs(): Promise<Subscription[]> {
   console.log("[getEnabledSubs] start");
 
   const subs = await supabase
-    .from(SUBS_TABLE_NAME)
+    .from(SUBSCRIPTION_TABLE_NAME)
     .select()
     .eq("enabled", true);
 
@@ -30,30 +30,30 @@ async function getEnabledSubs(): Promise<Sub[]> {
   return subs.data;
 }
 
-async function getSubByUuid(uuid: string): Promise<Sub> {
-  console.log("[getSubByUuid] start by:", uuid);
+async function getNotificationStatus(uuid: string): Promise<{ enabled: boolean } | null> {
+  console.log("[getNotificationStatus] start by:", uuid);
 
-  const subs = await supabase
-    .from(SUBS_TABLE_NAME)
-    .select()
+  const result = await supabase
+    .from(SUBSCRIPTION_TABLE_NAME)
+    .select("enabled")
     .eq("id", uuid)
     .limit(1)
     .maybeSingle();
 
-  if (subs.error) {
-    console.error("[getSubByUuid] failed since:", subs.error);
+  if (result.error) {
+    console.error("[getNotificationStatus] failed since:", result.error);
     throw new Error("crash");
   }
 
-  console.log("[getSubByUuid] succeeded");
-  return subs.data;
+  console.log("[getNotificationStatus] succeeded");
+  return result.data ? { enabled: result.data.enabled } : null;
 }
 
-async function upsertSub(payload: Sub) {
+async function upsertSub(payload: Subscription) {
   console.log("[upsertSub] start");
 
   const res = await supabase
-    .from(SUBS_TABLE_NAME)
+    .from(SUBSCRIPTION_TABLE_NAME)
     .upsert(payload, { onConflict: "id" });
 
   if (res.error) {
@@ -75,7 +75,7 @@ const webpushServer = await webpush.ApplicationServer.new({
 const exportedPublicKey = await webpush.exportApplicationServerKey(vapidKeys);
 
 /// notifcations service
-async function snedNotification(sub: Sub) {
+async function snedNotification(sub: Subscription) {
   console.log("[snedNotification] attempting to send to:", sub.id);
 
   try {
@@ -84,9 +84,9 @@ async function snedNotification(sub: Sub) {
 
     // Send a push notification to a stored PushSubscription
     const subscriber = webpushServer.subscribe(pushSubscription);
-    const dailyMessage = messages.find((x) =>
-      x.id == (new Date().getDay() % messages.length)
-    )?.content;
+
+    const dailyMessageIndex = new Date().getDate() % messages.length;
+    const dailyMessage = messages[dailyMessageIndex];
 
     if (!dailyMessage) {
       throw new Error("Daily message is undefined, throwing...");
@@ -119,24 +119,29 @@ export async function handler(req: Request): Promise<Response> {
   const { method } = req;
   const { searchParams } = url;
 
-  if (pathname === "/getSubs/") {
+  if (pathname === "/subscription/status") {
     const uuid = searchParams.get("uuid");
     if (!uuid) {
-      return Response.json({ error: "invalid guid" }, { status: 400 });
+      return Response.json({ error: "missing uuid" }, { status: 400 });
     }
 
-    const subData = await getSubByUuid(uuid);
-    return Response.json(subData);
+    try {
+      const status = await getNotificationStatus(uuid);
+      return Response.json(status ?? { enabled: false });
+    } catch (err) {
+      console.error("[/subscription/status] DB error:", err);
+      return Response.json({ error: "failed to fetch status" }, { status: 500 });
+    }
   }
 
   // retrive vapid_public_key for registration
-  if (method === "GET" && pathname === "/vapidPublicKey") {
+  if (method === "GET" && pathname === "/pk") {
     return Response.json({ publicKey: exportedPublicKey });
   }
 
-  if (method === "POST" && pathname === "/saveSub") {
+  if (method === "POST" && pathname === "/save") {
     try {
-      const body: Sub = await req.json();
+      const body: Subscription = await req.json();
       console.log("send to db:", body);
 
       await upsertSub(body);
@@ -171,9 +176,53 @@ export async function handler(req: Request): Promise<Response> {
     });
   }
 
+  if (pathname === "/manifest.webmanifest") {
+    const manifest = await Deno.readFile("./src/manifest.webmanifest");
+    return new Response(manifest, {
+      headers: { "content-type": "application/manifest+json; charset=utf-8" },
+    });
+  }
+
+  if (pathname === "/favicon.svg") {
+    const favicon = await Deno.readFile("./src/icons/favicon.svg");
+    return new Response(favicon, {
+      headers: { "content-type": "image/svg+xml" },
+    });
+  }
+
+  if (pathname.startsWith("/icons/")) {
+    const filename = pathname.slice("/icons/".length);
+    // Guard against path traversal
+    if (filename.includes("/") || filename.includes("..")) {
+      return new Response(null, { status: 404 });
+    }
+    try {
+      const icon = await Deno.readFile(`./src/icons/${filename}`);
+      const ext = filename.split(".").pop();
+      const mime = ext === "svg" ? "image/svg+xml" : "image/png";
+      return new Response(icon, { headers: { "content-type": mime } });
+    } catch {
+      return new Response(null, { status: 404 });
+    }
+  }
+
   // send daily notif
   if (method === "POST" && pathname === "/send") {
     try {
+      /// security logic
+      console.info("Daily send attempt, checking auth", new Date().toISOString());
+
+      const expectedSecret = Deno.env.get("PUSH_TRIGGER_SECRET");
+      const providedSecret = req.headers.get("x-push-secret");
+
+      if (!expectedSecret || providedSecret !== expectedSecret) {
+        console.warn("Invalid send initiated, BLOCKING");
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+
+      console.info("Auth passed, sending push notifications...");
+
+      /// send logic
       console.log("Begin sending push to all subs", new Date());
 
       //retrive all enable subs
@@ -196,7 +245,7 @@ export async function handler(req: Request): Promise<Response> {
     } catch (err) {
       console.error("Failed to send notifications to subs:", err);
       return Response.json({ error: "Failed to send notifications to subs" }, {
-        status: 400,
+        status: 500,
       });
     }
   }

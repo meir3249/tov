@@ -1,6 +1,7 @@
 # נקודה טובה — Point Of Good
 
-A minimalist Hebrew-language daily mindfulness app. Once a day, you get one short thought — a nudge to pause, notice something, or reconnect with someone.
+A minimalist Hebrew-language daily mindfulness app. Once a day, you get one
+short thought — a nudge to pause, notice something, or reconnect with someone.
 
 No account. No login. No tracking.
 
@@ -8,9 +9,11 @@ No account. No login. No tracking.
 
 ## What it does
 
-- Users open the web app and opt in to daily push notifications with a single toggle.
+- Users open the web app and opt in to daily push notifications with a single
+  toggle.
 - Every day, all opted-in users receive one message from a curated list.
-- Opting out deletes the push subscription from the server. The anonymous identifier remains so preferences are remembered if the user returns.
+- Opting out deletes the push subscription from the server. The anonymous
+  identifier remains so preferences are remembered if the user returns.
 
 ## Stack
 
@@ -46,7 +49,8 @@ deno.json
 
 **Prerequisites:** [Deno](https://deno.land/) installed.
 
-1. Copy `.env.example` to `.env` and fill in your credentials (see §Environment variables below).
+1. Copy `.env.example` to `.env` and fill in your credentials (see §Environment
+   variables below).
 2. Run the dev server:
 
 ```sh
@@ -55,7 +59,9 @@ deno task dev
 
 The server starts on `http://localhost:8000` with file watching enabled.
 
-> Push notifications require HTTPS and a valid VAPID keypair. For local testing, use a tunneling tool like [ngrok](https://ngrok.com/) to expose `localhost` over HTTPS.
+> Push notifications require HTTPS and a valid VAPID keypair. For local testing,
+> use a tunneling tool like [ngrok](https://ngrok.com/) to expose `localhost`
+> over HTTPS.
 
 ## Environment variables
 
@@ -94,7 +100,8 @@ gcloud run deploy point \
   --set-env-vars "SUPABASE_URL=...,SUPABASE_KEY=...,VAPID_KEYS=...,VAPID_SUBJECT=...,PUSH_TRIGGER_SECRET=..."
 ```
 
-Prefer Cloud Run's Secret Manager integration over inline `--set-env-vars` for production.
+Prefer Cloud Run's Secret Manager integration over inline `--set-env-vars` for
+production.
 
 3. Set up Cloud Scheduler to call `POST /send` once a day:
 
@@ -122,4 +129,5 @@ create index on subscription (enabled);
 
 ## Known issues and design notes
 
-See [`specs/SPEC.md`](specs/SPEC.md) for the full specification including security risks, bugs, performance notes, and open design questions.
+See [`specs/SPEC.md`](specs/SPEC.md) for the full specification including
+security risks, bugs, performance notes, and open design questions.

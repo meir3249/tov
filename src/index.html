@@ -1,83 +1,85 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>נקודה טובה</title>
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>נקודה טובה</title>
+    <!-- PWA manifest -->
+    <link rel="manifest" href="./manifest.webmanifest">
 
-  <!-- PWA manifest -->
-  <link rel="manifest" href="./manifest.webmanifest">
+    <!-- Theme color (Android chrome toolbar + iOS status bar tint) -->
+    <meta name="theme-color" content="#1a2858">
 
-  <!-- Theme color (Android chrome toolbar + iOS status bar tint) -->
-  <meta name="theme-color" content="#1a2858">
+    <!-- iOS PWA meta -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="נקודה טובה">
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 
-  <!-- iOS PWA meta -->
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="נקודה טובה">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+    <link rel="stylesheet" href="./style.css">
+  </head>
 
-  <link rel="stylesheet" href="./style.css">
-</head>
+  <body>
+    <div class="screen">
+      <!-- hero -->
+      <header class="hero">
+        <span class="orb" aria-hidden="true"></span>
+        <h1>נקודה טובה</h1>
+        <p class="subtitle">מחשבה קטנה אחת ביום</p>
+      </header>
 
-<body>
-  <div class="screen">
-    <!-- hero -->
-    <header class="hero">
-      <span class="orb" aria-hidden="true"></span>
-      <h1>נקודה טובה</h1>
-      <p class="subtitle">מחשבה קטנה אחת ביום</p>
-    </header>
-
-    <!-- loader -->
-    <div id="loader" class="card loader">
-      <span class="loader-dot"></span>
-      <span class="loader-dot"></span>
-      <span class="loader-dot"></span>
-      <span>טוען נתוני משתמש...</span>
-    </div>
-
-    <!-- form -->
-    <form id="form" style="display:none;">
-      <div class="card">
-        <fieldset>
-          <legend>האם ברצונך לקבל התראה יומית?</legend>
-
-          <div class="switch-row">
-            <input id="enabled" type="checkbox" name="enabled" />
-            <label for="enabled">שלח לי התראות <span class="toggle" aria-hidden="true"></span></label>
-          </div>
-
-          <button disabled id="form-submit-btn" type="submit" class="save-btn">שמור</button>
-        </fieldset>
+      <!-- loader -->
+      <div id="loader" class="card loader">
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+        <span class="loader-dot"></span>
+        <span>טוען נתוני משתמש...</span>
       </div>
-    </form>
 
-    <!-- info accordions -->
-    <details>
-      <summary>מעט על האפליקציה</summary>
-      <div class="details-body">
-        <p>פעם ביום, מגיעה מחשבה קטנה אחת. משהו שכבר ידעת, ואולי קצת שכחת.</p>
-        <p>להתקשר למישהו שאוהבים, לעצור לנשימה, ללכת לים, או פשוט לשים לב לרגע.</p>
-      </div>
-    </details>
+      <!-- form -->
+      <form id="form" style="display:none;">
+        <div class="card">
+          <fieldset>
+            <legend>האם ברצונך לקבל התראה יומית?</legend>
 
-    <details>
-      <summary>פרטיות</summary>
-      <div class="details-body">
-        <p>האפליקציה אינה דורשת חשבון ואינה אוספת מידע אישי מזהה.</p>
-        <p>בכדי שנוכל לשלוח התראות, אנו שומרים אך ורק שני פריטים: מזהה אנונימי הנוצר באופן מקומי במכשירך, וכתובת ההתראות
+            <div class="switch-row">
+              <input id="enabled" type="checkbox" name="enabled" />
+              <label
+                for="enabled">שלח לי התראות <span class="toggle" aria-hidden="true"></span></label>
+            </div>
+
+            <button disabled id="form-submit-btn" type="submit"
+              class="save-btn">שמור</button>
+          </fieldset>
+        </div>
+      </form>
+
+      <!-- info accordions -->
+      <details>
+        <summary>מעט על האפליקציה</summary>
+        <div class="details-body">
+          <p>פעם ביום, מגיעה מחשבה קטנה אחת. משהו שכבר ידעת, ואולי קצת שכחת.</p>
+          <p>להתקשר למישהו שאוהבים, לעצור לנשימה, ללכת לים, או פשוט לשים לב לרגע.</p>
+        </div>
+      </details>
+
+      <details>
+        <summary>פרטיות</summary>
+        <div class="details-body">
+          <p>האפליקציה אינה דורשת חשבון ואינה אוספת מידע אישי מזהה.</p>
+          <p>בכדי שנוכל לשלוח התראות, אנו שומרים אך ורק שני פריטים: מזהה אנונימי הנוצר באופן מקומי במכשירך, וכתובת ההתראות
           הטכנית שהדפדפן מייצר עבורך.</p>
-        <p>כיבוי ההתראות מוחק את כתובת ההתראות משרתינו לצמיתות.</p>
-      </div>
-    </details>
-  </div>
-</body>
+          <p>כיבוי ההתראות מוחק את כתובת ההתראות משרתינו לצמיתות.</p>
+        </div>
+      </details>
+    </div>
+  </body>
 
-<script type="module" src="./index.js"></script>
-
+  <script type="module" src="./global-exception-handler.js"></script>
+  <script type="module" src="./index.js"></script>
 </html>

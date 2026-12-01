@@ -61,19 +61,60 @@ function getOrCreateUserUUID() {
   return uuid;
 }
 
+function isIOS() {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+function isRunningAsInstalledApp() {
+  return (
+    globalThis.matchMedia("(display-mode: standalone)").matches ||
+    globalThis.navigator.standalone === true
+  );
+}
+
+function checkIOSInstallation() {
+  if (isIOS() && !isRunningAsInstalledApp()) {
+    alert(
+      "כדי להפעיל התראות באייפון, יש להוסיף את האפליקציה למסך הבית:\n\n" +
+        "1. לחצו על כפתור השיתוף (Share) בתחתית Safari.\n" +
+        "2. גללו ובחרו 'הוספה למסך הבית' (Add to Home Screen).\n" +
+        "3. לחצו על 'הוסף' (Add).\n" +
+        "4. פתחו את האפליקציה דרך האייקון החדש במסך הבית.\n\n" +
+        "לאחר מכן תוכלו להפעיל התראות.\n\n\n" +
+        "אם גם לאחר ההתקנה מופיעה הודעת שגיאה, ייתכן שהמכשיר או גרסת מערכת ההפעלה אינם תומכים בהתראות.",
+    );
+
+    return false;
+  }
+
+  return true;
+}
+
 function isClientPushable() {
   console.log("[isClientPushable] begin...");
 
+  const ios = isIOS();
+  const installed = isRunningAsInstalledApp();
+
   if (!("serviceWorker" in navigator)) {
-    // Service Worker isn't supported on this browser, disable or hide UI.
-    console.error("serviceWorker: FAILED!");
+    alert(
+      ios && installed
+        ? "האפליקציה מותקנת במסך הבית, אך המכשיר אינו תומך ב-Service Worker.\n\nייתכן שגרסת iOS או סביבת הדפדפן אינן נתמכות."
+        : "הדפדפן הנוכחי אינו תומך ב-Service Worker, יש להיכנס דרך דפדפן אחר.",
+    );
     return false;
   }
   console.log("serviceWorker: Pass!");
 
   if (!("PushManager" in window)) {
-    // Push isn't supported on this browser, disable or hide UI.
-    console.error("PushManager: FAILED!");
+    alert(
+      ios && installed
+        ? "האפליקציה מותקנת במסך הבית, אך המכשיר אינו תומך ב-Push Notifications.\n\nייתכן שגרסת iOS או סביבת הדפדפן אינן נתמכות."
+        : "הדפדפן הנוכחי אינו תומך ב-PushManager, יש להיכנס דרך דפדפן אחר.",
+    );
     return false;
   }
   console.log("PushManager: Pass!");
@@ -82,18 +123,21 @@ function isClientPushable() {
   return true;
 }
 
-function registerServiceWorker() {
-  return navigator.serviceWorker
-    .register("sw.js", {
+async function registerServiceWorker() {
+  try {
+    const registration = await navigator.serviceWorker.register("./sw.js", {
       scope: "./",
-    })
-    .then(function (registration) {
-      console.log("Service worker successfully registered.");
-      return registration;
-    })
-    .catch(function (err) {
-      console.error("Unable to register service worker.", err);
     });
+
+    await navigator.serviceWorker.ready;
+
+    console.log("Service worker successfully registered and ready.");
+
+    return registration;
+  } catch (err) {
+    console.error("Unable to register service worker.", err);
+    return null;
+  }
 }
 
 function askPermission() {
@@ -135,13 +179,19 @@ function subscribeUserToPush() {
     });
 }
 
-/// run
+/// MAIN RUN
+if (!checkIOSInstallation()) {
+  throw new Error("iOS requires Home Screen installation for Web Push.");
+}
+
 const uuid = getOrCreateUserUUID();
 const notificationStatus = await getNotificationStatus(uuid);
 
 // The value saved in DB is the baseline — the save button only enables
 // when the toggle differs from it, preventing pointless no-op writes.
-let savedEnabled = notificationStatus ? Boolean(notificationStatus.enabled) : false;
+let savedEnabled = notificationStatus
+  ? Boolean(notificationStatus.enabled)
+  : false;
 
 // update checkbox state by db recent data
 const checkboxElem = document.getElementById("enabled");
@@ -150,7 +200,6 @@ if (checkboxElem) {
 }
 
 if (!isClientPushable()) {
-  alert("הדפדפן הנוכחי אינו תומך בהתראות, יש להיכנס דרך דפדפן אחר.");
   throw new Error("This browser isn't supporting WebPush.");
 }
 

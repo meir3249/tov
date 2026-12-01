@@ -12,6 +12,7 @@ const supabase = createClient(
 );
 
 const SUBSCRIPTION_TABLE_NAME = "subscriptions";
+const CRASH_LOGS_TABLE_NAME = "crash_logs";
 
 async function getEnabledSubs(): Promise<Subscription[]> {
   console.log("[getEnabledSubs] start");
@@ -30,7 +31,9 @@ async function getEnabledSubs(): Promise<Subscription[]> {
   return subs.data;
 }
 
-async function getNotificationStatus(uuid: string): Promise<{ enabled: boolean } | null> {
+async function getNotificationStatus(
+  uuid: string,
+): Promise<{ enabled: boolean } | null> {
   console.log("[getNotificationStatus] start by:", uuid);
 
   const result = await supabase
@@ -61,6 +64,24 @@ async function upsertSub(payload: Subscription) {
   }
 
   console.log("[upsertSub] succeeded, payload:", payload);
+}
+
+type CrashPayload = {
+  uuid: string;
+  error: Record<string, unknown>;
+};
+async function writeCrashLog(payload: CrashPayload) {
+  console.log("[writeCrashLog] start");
+
+  const res = await supabase
+    .from(CRASH_LOGS_TABLE_NAME)
+    .insert({ id: payload.uuid, error: payload });
+
+  if (res.error) {
+    console.error("[writeCrashLog] failed since:", res.error);
+  }
+
+  console.log("[writeCrashLog] succeeded, payload:", payload);
 }
 
 // Initilaize an webpush server
@@ -130,7 +151,9 @@ export async function handler(req: Request): Promise<Response> {
       return Response.json(status ?? { enabled: false });
     } catch (err) {
       console.error("[/subscription/status] DB error:", err);
-      return Response.json({ error: "failed to fetch status" }, { status: 500 });
+      return Response.json({ error: "failed to fetch status" }, {
+        status: 500,
+      });
     }
   }
 
@@ -155,6 +178,13 @@ export async function handler(req: Request): Promise<Response> {
   // Serve the web files with the correct MIME type
   if (pathname === "/index.js") {
     const script = await Deno.readFile("./src/index.js");
+    return new Response(script, {
+      headers: { "content-type": "application/javascript; charset=utf-8" },
+    });
+  }
+
+  if (pathname === "/global-exception-handler.js") {
+    const script = await Deno.readFile("./src/global-exception-handler.js");
     return new Response(script, {
       headers: { "content-type": "application/javascript; charset=utf-8" },
     });
@@ -210,7 +240,10 @@ export async function handler(req: Request): Promise<Response> {
   if (method === "POST" && pathname === "/send") {
     try {
       /// security logic
-      console.info("Daily send attempt, checking auth", new Date().toISOString());
+      console.info(
+        "Daily send attempt, checking auth",
+        new Date().toISOString(),
+      );
 
       const expectedSecret = Deno.env.get("PUSH_TRIGGER_SECRET");
       const providedSecret = req.headers.get("x-push-secret");
@@ -247,6 +280,30 @@ export async function handler(req: Request): Promise<Response> {
       return Response.json({ error: "Failed to send notifications to subs" }, {
         status: 500,
       });
+    }
+  }
+
+  if (method === "POST" && pathname === "/logcrash") {
+    try {
+      console.log("Begin logging crash", new Date());
+
+      const body = await req.json();
+
+      console.log("Received crash:", body);
+
+      //Save to Supabase
+      await writeCrashLog(body);
+
+      console.log("Successfully logged crash");
+
+      return Response.json({ ok: true });
+    } catch (err) {
+      console.warn("Couldn't log crash:", err);
+
+      return Response.json(
+        { ok: false },
+        { status: 400 },
+      );
     }
   }
 

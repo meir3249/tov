@@ -79,12 +79,12 @@ function checkIOSInstallation() {
   if (isIOS() && !isRunningAsInstalledApp()) {
     alert(
       "כדי להפעיל התראות באייפון, יש להוסיף את האפליקציה למסך הבית:\n\n" +
-      "1. לחצו על כפתור השיתוף (Share) בתחתית Safari.\n" +
-      "2. גללו ובחרו 'הוספה למסך הבית' (Add to Home Screen).\n" +
-      "3. לחצו על 'הוסף' (Add).\n" +
-      "4. פתחו את האפליקציה דרך האייקון החדש במסך הבית.\n\n" +
-      "לאחר מכן תוכלו להפעיל התראות.\n\n\n" +
-      "אם גם לאחר ההתקנה מופיעה הודעת שגיאה, ייתכן שהמכשיר או גרסת מערכת ההפעלה אינם תומכים בהתראות.",
+        "1. לחצו על כפתור השיתוף (Share) בתחתית Safari.\n" +
+        "2. גללו ובחרו 'הוספה למסך הבית' (Add to Home Screen).\n" +
+        "3. לחצו על 'הוסף' (Add).\n" +
+        "4. פתחו את האפליקציה דרך האייקון החדש במסך הבית.\n\n" +
+        "לאחר מכן תוכלו להפעיל התראות.\n\n\n" +
+        "אם גם לאחר ההתקנה מופיעה הודעת שגיאה, ייתכן שהמכשיר או גרסת מערכת ההפעלה אינם תומכים בהתראות.",
     );
 
     return false;
@@ -135,24 +135,6 @@ async function registerServiceWorker() {
   return registration;
 }
 
-function askPermission() {
-  return new Promise(function (resolve, reject) {
-    const permissionResult = Notification.requestPermission(function (result) {
-      resolve(result);
-    });
-
-    if (permissionResult) {
-      permissionResult.then(resolve, reject);
-    }
-  }).then(function (permissionResult) {
-    if (permissionResult !== "granted") {
-      throw new Error("We weren't granted permission.");
-    }
-
-    console.log("client grant permission access");
-  });
-}
-
 function subscribeUserToPush() {
   return navigator.serviceWorker
     .register("/sw.js")
@@ -183,7 +165,7 @@ const uuid = getOrCreateUserUUID();
 const notificationStatus = await getNotificationStatus(uuid);
 
 if (!notificationStatus) {
-  alert("אירעה שגיאה בטעינת נתוני משתמש, אנא נסה מאוחר יותר")
+  alert("אירעה שגיאה בטעינת נתוני משתמש, אנא נסה מאוחר יותר");
 }
 
 // The value saved in DB is the baseline — the save button only enables
@@ -202,11 +184,9 @@ if (!isClientPushable()) {
   throw new Error("This browser isn't supporting WebPush.");
 }
 
-await registerServiceWorker();
+const registration = await registerServiceWorker();
 
-await askPermission();
-
-const pushSubscription = await subscribeUserToPush();
+let pushSubscription = null;
 
 // displaying form and enabling "save" button only when toggle has changed
 const loader = document.getElementById("loader");
@@ -225,6 +205,49 @@ function updateSaveButton() {
 }
 
 if (checkboxElem) {
+  checkboxElem.addEventListener("click", async (event) => {
+    // אם המתג כבר דלוק, המשתמש רוצה לכבות אותו.
+    if (!checkboxElem.checked) {
+      if (pushSubscription) {
+        console.log("pushSubscription", pushSubscription);
+        pushSubscription = null;
+      }
+
+      checkboxElem.checked = false;
+      updateSaveButton();
+
+      return;
+    }
+
+    // מונע את שינוי המתג עד לסיום תהליך ההרשאה.
+    event.preventDefault();
+
+    try {
+      let permission = Notification.permission;
+
+      // חשוב: הקריאה מתבצעת ישירות בעקבות הלחיצה.
+      if (permission !== "granted") {
+        permission = await Notification.requestPermission();
+      }
+
+      if (permission !== "granted") {
+        if (permission === "denied") {
+          alert("ההתראות חסומות בהגדרות המכשיר.");
+        }
+        return;
+      }
+
+      pushSubscription = await subscribeUserToPush(registration);
+
+      checkboxElem.checked = true;
+      updateSaveButton();
+    } catch (error) {
+      console.error("[enableNotifications]", error);
+      reportError(error);
+      alert("לא הצלחנו להפעיל התראות. אפשר לנסות שוב.");
+    }
+  });
+
   checkboxElem.addEventListener("change", updateSaveButton);
 }
 

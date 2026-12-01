@@ -14,3 +14,5 @@
 # graphify knowledge graph output
 graphify-out/
 specs/
+
+.build

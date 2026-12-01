@@ -79,12 +79,12 @@ function checkIOSInstallation() {
   if (isIOS() && !isRunningAsInstalledApp()) {
     alert(
       "כדי להפעיל התראות באייפון, יש להוסיף את האפליקציה למסך הבית:\n\n" +
-        "1. לחצו על כפתור השיתוף (Share) בתחתית Safari.\n" +
-        "2. גללו ובחרו 'הוספה למסך הבית' (Add to Home Screen).\n" +
-        "3. לחצו על 'הוסף' (Add).\n" +
-        "4. פתחו את האפליקציה דרך האייקון החדש במסך הבית.\n\n" +
-        "לאחר מכן תוכלו להפעיל התראות.\n\n\n" +
-        "אם גם לאחר ההתקנה מופיעה הודעת שגיאה, ייתכן שהמכשיר או גרסת מערכת ההפעלה אינם תומכים בהתראות.",
+      "1. לחצו על כפתור השיתוף (Share) בתחתית Safari.\n" +
+      "2. גללו ובחרו 'הוספה למסך הבית' (Add to Home Screen).\n" +
+      "3. לחצו על 'הוסף' (Add).\n" +
+      "4. פתחו את האפליקציה דרך האייקון החדש במסך הבית.\n\n" +
+      "לאחר מכן תוכלו להפעיל התראות.\n\n\n" +
+      "אם גם לאחר ההתקנה מופיעה הודעת שגיאה, ייתכן שהמכשיר או גרסת מערכת ההפעלה אינם תומכים בהתראות.",
     );
 
     return false;
@@ -124,20 +124,15 @@ function isClientPushable() {
 }
 
 async function registerServiceWorker() {
-  try {
-    const registration = await navigator.serviceWorker.register("./sw.js", {
-      scope: "./",
-    });
+  const registration = await navigator.serviceWorker.register("./sw.js", {
+    scope: "./",
+  });
 
-    await navigator.serviceWorker.ready;
+  await navigator.serviceWorker.ready;
 
-    console.log("Service worker successfully registered and ready.");
+  console.log("Service worker successfully registered and ready.");
 
-    return registration;
-  } catch (err) {
-    console.error("Unable to register service worker.", err);
-    return null;
-  }
+  return registration;
 }
 
 function askPermission() {
@@ -186,6 +181,10 @@ if (!checkIOSInstallation()) {
 
 const uuid = getOrCreateUserUUID();
 const notificationStatus = await getNotificationStatus(uuid);
+
+if (!notificationStatus) {
+  alert("אירעה שגיאה בטעינת נתוני משתמש, אנא נסה מאוחר יותר")
+}
 
 // The value saved in DB is the baseline — the save button only enables
 // when the toggle differs from it, preventing pointless no-op writes.

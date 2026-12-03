@@ -96,42 +96,207 @@ const webpushServer = await webpush.ApplicationServer.new({
 const exportedPublicKey = await webpush.exportApplicationServerKey(vapidKeys);
 
 /// notifcations service
+// async function snedNotification(sub: Subscription) {
+//   console.log("[snedNotification] attempting to send to:", sub.id);
+//   const startedAt = performance.now();
+
+//   try {
+//     // parse db string to json object
+//     const pushSubscription = JSON.parse(String(sub.push_subscription));
+
+//     // Send a push notification to a stored PushSubscription
+//     const subscriber = webpushServer.subscribe(pushSubscription);
+
+//     const dailyMessageIndex = new Date().getDate() % messages.length;
+//     const dailyMessage = messages[dailyMessageIndex];
+
+//     if (!dailyMessage) {
+//       throw new Error("Daily message is undefined, throwing...");
+//     }
+
+//     await subscriber.pushTextMessage(dailyMessage, {
+//       topic: config.push.internal_title,
+//       ttl: config.push.ttl,
+//     });
+//   } catch (error: unknown) {
+//     const response = (error as {
+//       response?: Response;
+//     })?.response;
+
+//     let responseBody: unknown = null;
+
+//     if (response) {
+//       try {
+//         const rawBody = await response.clone().text();
+
+//         try {
+//           responseBody = JSON.parse(rawBody);
+//         } catch {
+//           responseBody = rawBody;
+//         }
+//       } catch (error: unknown) {
+//         const response = (
+//           error as { response?: Response }
+//         )?.response;
+
+//         let body: unknown = null;
+
+//         if (response) {
+//           const rawBody = await response.clone().text();
+
+//           try {
+//             body = JSON.parse(rawBody);
+//           } catch {
+//             body = rawBody;
+//           }
+//         }
+
+//         const status = response?.status;
+
+//         const reason =
+//           typeof body === "object" && body !== null
+//             ? (body as Record<string, unknown>).reason
+//             : undefined;
+
+//         const failureType =
+//           status === 404 || status === 410
+//             ? "subscription_expired"
+//             : status === 429 || (status !== undefined && status >= 500)
+//               ? "temporary_failure"
+//               : status !== undefined
+//                 ? "push_rejected"
+//                 : "local_error";
+
+//         console.error("[push] failed", {
+//           subscriptionId: sub.id,
+//           status,
+//           reason,
+//           failureType,
+//           apnsId: response?.headers.get("apns-id"),
+//           endpointOrigin: (() => {
+//             try {
+//               return new URL(
+//                 JSON.parse(String(sub.push_subscription)).endpoint
+//               ).origin;
+//             } catch {
+//               return "invalid_endpoint";
+//             }
+//           })(),
+//           body,
+//           errorName: error instanceof Error ? error.name : "Unknown",
+//           errorMessage: error instanceof Error
+//             ? error.message
+//             : String(error),
+//           durationMs: Math.round(performance.now() - startedAt),
+//         });
+
+//         throw error;
+//       }
+//     }
+//   }
+// }
+
 async function snedNotification(sub: Subscription) {
-  console.log("[snedNotification] attempting to send to:", sub.id);
+  const startedAt = performance.now();
+
+  let endpointOrigin = "unknown";
 
   try {
-    // parse db string to json object
-    const pushSubscription = JSON.parse(String(sub.push_subscription));
+    if (!sub.push_subscription) {
+      throw new Error("Missing push_subscription");
+    }
 
-    // Send a push notification to a stored PushSubscription
+    const pushSubscription = typeof sub.push_subscription === "string"
+      ? JSON.parse(sub.push_subscription)
+      : sub.push_subscription;
+
+    endpointOrigin = new URL(pushSubscription.endpoint).origin;
+
     const subscriber = webpushServer.subscribe(pushSubscription);
 
     const dailyMessageIndex = new Date().getDate() % messages.length;
+
     const dailyMessage = messages[dailyMessageIndex];
 
     if (!dailyMessage) {
-      throw new Error("Daily message is undefined, throwing...");
+      throw new Error("Daily message is undefined");
     }
+
+    const topic = config.push.internal_title;
+
+    console.log("[push] topic diagnostics", {
+      topic,
+      length: topic.length,
+      valid: /^[a-zA-Z0-9_-]{1,32}$/.test(topic),
+      charCodes: [...topic].map((c) => c.charCodeAt(0)),
+    });
 
     await subscriber.pushTextMessage(dailyMessage, {
-      topic: config.push.internal_title,
+      // topic: config.push.internal_title,
+      // topic: "abc123",
       ttl: config.push.ttl,
     });
+
+    const durationMs = Math.round(performance.now() - startedAt);
+
+    console.info("[push] accepted", {
+      subscriptionId: sub.id,
+      endpointOrigin,
+      durationMs,
+    });
+
+    return { success: true as const };
   } catch (error: unknown) {
-    if (error?.response?.status === 410 || error?.response?.status === 404) {
-      console.log(
-        "[snedNotification] Subscription expired (410), removing from DB...",
-      );
-      // todo: unction for deleting a row by push_subscription endpoint - to avoid dead-browsers get push again and again
-      // await removeSubscriptionFromDb(subscription.endpoint);
-      return;
+    const pushError = error as {
+      response?: Response;
+      isGone?: () => boolean;
+    };
+
+    const response = pushError.response;
+
+    let responseBody: unknown = null;
+
+    if (response) {
+      try {
+        const raw = await response.clone().text();
+
+        try {
+          responseBody = JSON.parse(raw);
+        } catch {
+          responseBody = raw;
+        }
+      } catch {
+        responseBody = "Could not read response body";
+      }
     }
 
-    console.error("[snedNotification] failed since:", error);
-    throw new Error("[snedNotification] failed");
-  }
+    const reason = typeof responseBody === "object" && responseBody !== null
+      ? (responseBody as Record<string, unknown>).reason
+      : undefined;
 
-  console.log("[snedNotification] finish");
+    const gone = pushError.isGone?.() ?? false;
+
+    console.error("[push] rejected", {
+      subscriptionId: sub.id,
+      endpointOrigin,
+      status: response?.status ?? null,
+      reason: reason ?? null,
+      apnsId: response?.headers.get("apns-id") ?? null,
+      gone,
+      durationMs: Math.round(performance.now() - startedAt),
+      error: error instanceof Error ? error.message : String(error),
+    });
+
+    if (gone) {
+      console.warn("[push] subscription is gone", {
+        subscriptionId: sub.id,
+      });
+
+      // TODO: disable/remove this subscription in Supabase.
+    }
+
+    throw error;
+  }
 }
 
 export async function handler(req: Request): Promise<Response> {
@@ -165,7 +330,6 @@ export async function handler(req: Request): Promise<Response> {
   if (method === "POST" && pathname === "/save") {
     try {
       const body: Subscription = await req.json();
-      console.log("send to db:", body);
 
       await upsertSub(body);
       return Response.json({ ok: true });
@@ -264,10 +428,7 @@ export async function handler(req: Request): Promise<Response> {
       // send for each loop
       await Promise.all(
         enabledSubs.map((s) =>
-          s.push_subscription
-            // ? snedNotification(String(s.push_subscription))
-            ? snedNotification(s)
-            : Promise.resolve()
+          s.push_subscription ? snedNotification(s) : Promise.resolve()
         ),
       );
 
@@ -275,11 +436,44 @@ export async function handler(req: Request): Promise<Response> {
         `Successfully sent [${enabledSubs.length}] push notifications`,
       );
       return Response.json({ ok: true });
-    } catch (err) {
-      console.error("Failed to send notifications to subs:", err);
-      return Response.json({ error: "Failed to send notifications to subs" }, {
-        status: 500,
-      });
+    } catch (error: unknown) {
+      console.error("[snedNotification] failed");
+
+      if (error instanceof Error) {
+        console.error("Error name:", error.name);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
+
+      const response = (
+        error as { response?: Response }
+      )?.response;
+
+      if (response) {
+        console.error("========== PUSH RESPONSE ==========");
+        console.error("Status:", response.status);
+        console.error("Status text:", response.statusText);
+        console.error("URL:", new URL(response.url).origin);
+        console.error(
+          "Headers:",
+          Object.fromEntries(response.headers.entries()),
+        );
+
+        try {
+          const body = await response.clone().text();
+          console.error("Response body:", JSON.stringify(body));
+        } catch (readError) {
+          console.error("Failed reading response body:", readError);
+        }
+
+        console.error("===================================");
+      }
+
+      throw error;
+      // console.error("Failed to send notifications to subs:", err);
+      // return Response.json({ error: "Failed to send notifications to subs" }, {
+      //   status: 500,
+      // });
     }
   }
 

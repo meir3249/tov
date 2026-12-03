@@ -426,7 +426,7 @@ export async function handler(req: Request): Promise<Response> {
       const enabledSubs = await getEnabledSubs();
 
       // send for each loop
-      await Promise.all(
+      await Promise.allSettled(
         enabledSubs.map((s) =>
           s.push_subscription ? snedNotification(s) : Promise.resolve()
         ),
@@ -470,10 +470,6 @@ export async function handler(req: Request): Promise<Response> {
       }
 
       throw error;
-      // console.error("Failed to send notifications to subs:", err);
-      // return Response.json({ error: "Failed to send notifications to subs" }, {
-      //   status: 500,
-      // });
     }
   }
 

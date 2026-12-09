@@ -218,6 +218,9 @@ async function snedNotification(sub: Subscription) {
 
     const dailyMessage = messages[dailyMessageIndex];
 
+    /* TEST MESSAGE */
+    // const dailyMessage = "התינשאי לי, יובלי❤️?";
+
     if (!dailyMessage) {
       throw new Error("Daily message is undefined");
     }
@@ -431,6 +434,11 @@ export async function handler(req: Request): Promise<Response> {
           s.push_subscription ? snedNotification(s) : Promise.resolve()
         ),
       );
+
+      /* TEST PUSH */
+      // const testUserId = "0c1a1937-47bf-4a2c-a681-193924483c2a"
+      // const testUser = enabledSubs.find(s => s.id === testUserId)
+      // await snedNotification(testUser!);
 
       console.log(
         `Successfully sent [${enabledSubs.length}] push notifications`,

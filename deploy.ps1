@@ -1,128 +1,25 @@
-## SCRIPT FOR DEPLOY 
+# Configuration
+$PROJECT = "tode-516216"
+$REGION = "me-west1"
+$REPOSITORY = "deno-repo"
+$IMAGE = "deno-app"
+$TAG = git rev-parse --short HEAD
+$SERVICE = "tode-app"
 
-# ==========================================
-# CONFIGURATION
-# ==========================================
+$REGISTRY = "us-central1-docker.pkg.dev"
+$IMAGE_URL = "$REGISTRY/$PROJECT/$REPOSITORY/$IMAGE`:$TAG"
 
-$ProjectId = "tode-516216"
+# 1. Build Docker image locally
+docker build -t deno .
 
-# Cloud Run
-$ServiceName = "tode-app"
-$ServiceRegion = "me-west1"
+# 2. Authenticate with Artifact Registry
+gcloud auth configure-docker $REGISTRY
 
-# Artifact Registry
-$RegistryRegion = "us-central1"
-$ArtifactRepository = "deno-repo"
-$ImageName = "deno-app"
-$ImageTag = git rev-parse --short HEAD
+# 3. Tag image
+docker tag deno:latest $IMAGE_URL
 
-# Docker
-$DockerfilePath = ".\Dockerfile"
-$BuildContext = "."
+# 4. Push image to Artifact Registry
+docker push $IMAGE_URL
 
-# ==========================================
-# DERIVED VARIABLES
-# ==========================================
-
-$RegistryHost = "$RegistryRegion-docker.pkg.dev"
-
-$LocalImage = "${ImageName}:${ImageTag}"
-
-$RemoteImage = "${RegistryHost}/${ProjectId}/${ArtifactRepository}/${ImageName}:${ImageTag}"
-
-
-# ==========================================
-# HELPER FUNCTIONS
-# ==========================================
-
-function Invoke-Checked {
-    param(
-        [string]$Command,
-        [string[]]$Arguments
-    )
-
-    Write-Host "`n> $Command $($Arguments -join ' ')" -ForegroundColor Cyan
-
-    & $Command @Arguments
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Command failed: $Command (exit code: $LASTEXITCODE)"
-    }
-}
-
-
-# ==========================================
-# DEPLOYMENT STEPS
-# ==========================================
-
-function Build-Image {
-    Write-Host "`n[1/4] Building Docker image..." -ForegroundColor Yellow
-
-    Invoke-Checked "docker" @(
-        "build",
-        "-f", $DockerfilePath,
-        "-t", $LocalImage,
-        $BuildContext
-    )
-}
-
-function Authenticate-Registry {
-    Write-Host "`n[2/4] Authenticating Artifact Registry..." -ForegroundColor Yellow
-
-    Invoke-Checked "gcloud" @(
-        "auth", "configure-docker",
-        $RegistryHost,
-        "--quiet"
-    )
-}
-
-function Push-Image {
-    Write-Host "`n[3/4] Pushing image to Artifact Registry..." -ForegroundColor Yellow
-
-    Invoke-Checked "docker" @(
-        "tag",
-        $LocalImage,
-        $RemoteImage
-    )
-
-    Invoke-Checked "docker" @(
-        "push",
-        $RemoteImage
-    )
-}
-
-function Deploy-Service {
-    Write-Host "`n[4/4] Deploying to Cloud Run..." -ForegroundColor Yellow
-
-    Invoke-Checked "gcloud" @(
-        "run", "deploy",
-        $ServiceName,
-        "--image", $RemoteImage,
-        "--region", $ServiceRegion,
-        "--project", $ProjectId,
-        "--quiet"
-    )
-}
-
-
-# ==========================================
-# EXECUTION
-# ==========================================
-
-try {
-    Write-Host "Starting deployment..." -ForegroundColor Green
-
-    Build-Image
-    Authenticate-Registry
-    Push-Image
-    Deploy-Service
-
-    Write-Host "`nDeployment completed successfully!" -ForegroundColor Green
-    Write-Host "Image: $RemoteImage"
-
-}
-catch {
-    Write-Host "`nDEPLOYMENT FAILED!" -ForegroundColor Red
-    Write-Host $_.Exception.Message -ForegroundColor Red
-    exit 1
-}
+# 5. Deploy new image to Cloud Run
+gcloud run deploy $SERVICE --image $IMAGE_URL --region $REGION --project $PROJECT

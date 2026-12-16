@@ -1,0 +1,10 @@
+[tools]
+deno = "2.9.8"
+
+[tasks.dev]
+description = "run the deno server for development"
+run = 'deno task dev'
+
+[tasks.deploy]
+description = "invoke the deploy-pipe of the lastest git commit to cloud-run"
+run = '.\deploy.ps1'
